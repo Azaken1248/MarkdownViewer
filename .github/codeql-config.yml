@@ -1,0 +1,20 @@
+# What CodeQL is pointed at, and what it is not.
+#
+# Separate from the workflow because it is a claim about this repository's
+# shape rather than about how the scan runs.
+
+paths-ignore:
+  # The bundles. `npm run build` concatenates the files in public/js, so
+  # scanning both means every finding twice — once where it can be fixed and
+  # once in generated output nobody edits.
+  - public/build
+
+  # The suites. They are deliberately full of the things a scanner is looking
+  # for: traversal attempts, a null byte in a filename, markup built by hand to
+  # see what the sanitizer does with it. Those are the checks, not the bugs,
+  # and a scan that reports them buries the ones that matter.
+  #
+  # The cost of this line is real and worth writing down: a genuine mistake in
+  # a test will not be reported here. The suites are run, which is a stronger
+  # check than being read.
+  - test

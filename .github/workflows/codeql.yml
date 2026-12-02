@@ -1,0 +1,63 @@
+# CodeQL, which is the one guardrail here that reads the code rather than
+# running it.
+#
+# It is not a second linter. `eslint-plugin-security` and
+# `eslint-plugin-no-unsanitized` run in CI and work a line at a time; CodeQL
+# follows a value across files — a path from a request, through a store, into a
+# sink — which is exactly the shape of the bugs this app has had: a document
+# path that escaped the library, a name interpolated into HTML, a token read
+# somewhere it should not be.
+#
+# Free on a public repository, and it needs no build: JavaScript is analysed
+# from source, which is also what the pages serve.
+name: Code scanning
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Advisories and queries both change without this repository changing, so it
+  # is asked again on a schedule rather than only when somebody pushes.
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyse:
+    runs-on: ubuntu-latest
+    # A scan that hangs should not burn the six-hour default; this one takes
+    # about five minutes.
+    timeout-minutes: 30
+
+    # Nothing granted that is not used. `security-events: write` is how the
+    # findings are published to the repository's own security tab, and is the
+    # whole reason this job needs anything beyond read.
+    permissions:
+      contents: read
+      security-events: write
+      # Read-only, and only so the scan can see which workflows exist.
+      actions: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # One language, because there is one: the server, the client, the tools
+      # and the suites are all JavaScript, and the client is served as the
+      # files in the repository rather than compiled from them.
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: javascript-typescript
+          # security-and-quality rather than the default set, which is the
+          # smaller one. The quality queries are the half that finds the
+          # unreachable branch and the comparison that is always true — the
+          # kind of thing the suites cannot see because nothing calls it.
+          queries: security-and-quality
+          config-file: .github/codeql-config.yml
+
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: "/language:javascript-typescript"
