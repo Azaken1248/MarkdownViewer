@@ -275,6 +275,25 @@ for (const name of workflowFiles) {
     used.filter((line) => !PINNED.test(line)).map((line) => line.trim()), []);
 }
 
+/* The two guardrails that live in the pipeline rather than in the code.
+ *
+ * Both are one line away from being gone, and neither would be noticed: a
+ * dropped actionlint step leaves the YAML unchecked and everything still
+ * green, and a scan nobody runs is a security tab that stays reassuringly
+ * empty. So each is asserted here, the same way the smoke tool is.
+ */
+check("the workflows are linted, by something pinned to its bytes",
+  [/^\s*\.\/actionlint\b/m.test(workflow),
+    /ACTIONLINT_SHA256:\s*[0-9a-f]{64}/.test(workflow),
+    /sha256sum --check --strict/.test(workflow)],
+  [true, true, true]);
+check("...and the code is scanned by something that reads it",
+  workflowFiles.includes("codeql.yml"), true);
+check("...which is pointed at the source rather than at the bundles",
+  fs.readFileSync(path.join(ROOT, ".github", "codeql-config.yml"), "utf8")
+    .includes("public/build"),
+  true);
+
 check("a second push does not run a second pipeline against the same branch",
   /concurrency:[\s\S]{0,200}cancel-in-progress:\s*true/.test(workflow), true);
 check("...and a hung run cannot burn the six-hour default",

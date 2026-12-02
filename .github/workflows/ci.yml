@@ -75,6 +75,39 @@ jobs:
       - name: Audit the libraries loaded from a CDN
         run: npm run audit:cdn
 
+      # ...and the workflow files, which nothing else reads.
+      #
+      # The operations suite already asserts the properties this repository
+      # decided on — every action pinned to a commit with its version beside
+      # it, a token granted only what is used, a timeout on every job. What it
+      # cannot see is whether the YAML means what it says: a typo in a
+      # `${{ }}` expression, a key that does not exist, a `run:` block with a
+      # shell bug in it. Those fail at the moment the workflow runs, which is
+      # the worst time to find out.
+      #
+      # Fetched by version and checked against the checksum published with it,
+      # rather than through an action of somebody else's. It is the same
+      # posture as the SRI hashes on the libraries the pages load: the bytes
+      # are pinned, not the name.
+      - name: Check the workflows themselves
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          set -euo pipefail
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$archive" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
+          echo "${ACTIONLINT_SHA256}  ${archive}" | sha256sum --check --strict
+          tar -xzf "$archive" actionlint
+          # The runner already has shellcheck, so actionlint hands it every
+          # `run:` block and the shell is checked too, not only the YAML
+          # around it. (A comment here may not begin with the word shellcheck
+          # followed by a space: that is a directive, and an unparseable one
+          # is an error. Found by this very step.)
+          ./actionlint -color
+          rm -f "$archive" actionlint
+
       # Optional at runtime — with no build the pages serve the scripts they
       # name — but built here so the bundles are what the suite compares
       # against, and so a change that breaks the build fails now rather than
@@ -234,6 +267,11 @@ jobs:
       - name: Summarise
         if: always()
         run: |
+          # The backticks below are markdown — the job summary is rendered as
+          # it — rather than a command substitution that forgot its quotes.
+          # A directive has to sit inside the script to be read, not above it
+          # in the YAML, which is its own small lesson.
+          # shellcheck disable=SC2016
           {
             echo '### Coverage'
             echo
