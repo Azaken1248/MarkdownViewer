@@ -991,8 +991,22 @@ html, body {
 
   /* --- Putting it together ------------------------------------------------- */
 
+  /* Escaping for both places this puts a value: between tags and inside an
+   * attribute.
+   *
+   * It was `&`, `<`, `>` — enough between tags, and not enough inside
+   * `data-theme="..."`, where a quote closes the attribute and whatever
+   * follows is read as another one. Neither value that reaches it can carry a
+   * quote today (the theme is one of a fixed set, the title is a filename the
+   * store has already refused separators in), so this was a hazard rather
+   * than a hole. A function named for escaping text, used in an attribute, is
+   * one rename away from being a hole; escaping the quotes costs nothing and
+   * is correct in both places. Found by CodeQL
+   * (js/incomplete-html-attribute-sanitization).
+   */
   const escapeText = (value) => String(value)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
   /* The document, ready to be laid out.
    *

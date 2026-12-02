@@ -613,7 +613,7 @@ module.exports = async (check) => {
     check("the file is a document", built.html.startsWith("<!DOCTYPE html>\n<html lang=\"en\""), true);
     check("...in the theme it was read in", built.html.includes('data-theme="light"'), true);
     check("...with the title escaped rather than inserted",
-      built.html.includes("<title>Notes &amp; \"things\" &lt;b&gt;</title>"), true);
+      built.html.includes("<title>Notes &amp; &quot;things&quot; &lt;b&gt;</title>"), true);
     check("...and one page in it, not a stack of sheets",
       [built.html.includes("export-page"), built.html.includes("export-sheet")], [true, false]);
     check("an unpaged export has no sheets to hand back", built.sheets, null);
@@ -627,6 +627,21 @@ module.exports = async (check) => {
     check("...carrying the page's own background, for the paper's edges",
       typeof built.size.background, "string");
     check("the box it was all measured in comes back with it", built.box.bodyWidth, 800);
+    /* The quote, which is the difference between escaping for text and
+     * escaping for an attribute: the theme is written into
+     * `data-theme="..."`, where a quote ends the attribute and what follows
+     * is read as another one. Nothing that reaches here can carry a quote
+     * today, which is why this was a hazard rather than a hole — and why it
+     * is worth a check, because the thing that changes is which values reach
+     * it.
+     */
+    document.documentElement.setAttribute("data-theme", 'x" onload="alert(1)');
+    const quoted = await Snapshot.build({ title: "x", article });
+    check("a quote in the theme cannot end the attribute it is written into",
+      quoted.html.includes('onload="'), false);
+    check("...it is escaped instead",
+      quoted.html.includes('data-theme="x&quot; onload=&quot;alert(1)"'), true);
+
     document.documentElement.removeAttribute("data-theme");
     check("a page with no theme on it is taken as the dark one",
       (await Snapshot.build({ title: "x", article })).html.includes('data-theme="dark"'), true);
