@@ -9,6 +9,26 @@
 module.exports = async (ctx) => {
   const { check, server, anon, admin, ALPHA, path, makeClient, passwords, excerpt } = ctx;
 
+  console.log("=== the cookie jar takes names from the request ===");
+  {
+    /* A cookie's name is whatever was sent, and it becomes a property name.
+     * With a plain object that means a request can name something every
+     * object already has, and a reader doing `if (cookies[name])` gets a
+     * truthy inherited function for a cookie nobody sent.
+     */
+    const { parseCookies } = require("../../lib/auth.js");
+
+    check("a cookie is read back under its own name",
+      parseCookies("azadocs_session=abc; other=1").azadocs_session, "abc");
+    check("...and a name nobody sent is absent",
+      parseCookies("other=1").azadocs_session, undefined);
+    check("a name every object has is absent too, rather than inherited",
+      [parseCookies("other=1").toString, parseCookies("").constructor],
+      [undefined, undefined]);
+    check("...while a request that actually sends that name gets its value, not a function",
+      parseCookies("toString=hello").toString, "hello");
+  }
+
   console.log("=== password hashing ===");
   {
     const hash = await passwords.hashPassword("correct horse battery");
