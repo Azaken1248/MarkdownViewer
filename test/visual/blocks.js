@@ -239,6 +239,33 @@ console.log("=== a table is edited as a table ===");
   check("a pipe typed into a cell is escaped",
     VE.tableElementToMarkdown(piped.querySelector("table"), []).includes("a\\|b"), true);
 
+  /* A backslash in a cell, which is the case CodeQL asked about
+   * (js/incomplete-sanitization on the pipe escape above).
+   *
+   * The escaping is complete and is done in two places: childrenToMarkdown
+   * escapes the backslash, and the line above escapes the pipe — so a typed
+   * `a\\|b` leaves as three backslashes, which markdown reads back as the
+   * one backslash and the one pipe that were typed. A scanner looking at the
+   * pipe escape alone cannot see the half that runs before it, which is why
+   * the property is measured here rather than argued about.
+   */
+  const SLASH = String.fromCharCode(92);
+  const cellWas = `a${SLASH}|b`;
+  const slashed = doc.createElement("table");
+  for (const [tag, text] of [["th", cellWas], ["td", "c"]]) {
+    const row = doc.createElement("tr");
+    const box = doc.createElement(tag);
+    box.textContent = text;
+    row.appendChild(box);
+    slashed.appendChild(row);
+  }
+
+  check("a backslash in a cell is escaped, and the pipe beside it as well",
+    VE.tableElementToMarkdown(slashed, []).split("\n")[0],
+    `| a${SLASH.repeat(3)}|b |`);
+  check("...which markdown reads back as the characters that were typed",
+    VE.splitTableRow(`| a${SLASH.repeat(3)}|b |`), [`a${SLASH.repeat(3)}|b`]);
+
   // Rows of different lengths are the normal result of adding a column.
   check("a short row is padded out",
     VE.serializeTable([["a", "b"], ["c"]], []), "| a   | b   |\n| --- | --- |\n| c   |     |\n");

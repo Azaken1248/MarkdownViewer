@@ -227,6 +227,34 @@ console.log("=== the app's own assets go out compressed ===");
     return answer;
   }
 
+  /* A path that leaves the directory is not served, which is the question
+   * CodeQL asked (js/path-injection) about the two reads in here.
+   *
+   * The order is the whole answer: the path is resolved first and the result
+   * is checked for being inside the directory, rather than the path being
+   * inspected for `..` before it is resolved. A check that runs first has to
+   * anticipate every spelling of "up"; a check that runs last only has to
+   * know where the directory is.
+   *
+   * Refusing means passing the request on untouched — `next()` — so what the
+   * caller gets is whatever is behind this, which is a 404.
+   */
+  for (const escape of [
+    "/../server.js",
+    "/../../etc/passwd",
+    "/js/../../server.js",
+    "/js/../../../etc/passwd",
+    "/./../package.json",
+    "/js/%2e%2e/%2e%2e/server.js"
+  ]) {
+    check(`  ${escape} is not served`, ask(escape, "br").passed, true);
+  }
+  check("...nor is a directory that merely starts with the same name",
+    ask("/../publicx/app.js", "br").passed, true);
+  check("...nor the directory itself", ask("/", "br").passed, true);
+  check("while the file one of them was dressed up as still is",
+    ask("/js/app.js", "br").status, 200);
+
   const raw = fs.readFileSync(path.join(PUBLIC_DIR, "js", "app.js"));
 
   const brotli = ask("/js/app.js", "br");
