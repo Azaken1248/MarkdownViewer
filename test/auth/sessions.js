@@ -19,14 +19,17 @@ module.exports = async (ctx) => {
     const { parseCookies } = require("../../lib/auth.js");
 
     check("a cookie is read back under its own name",
-      parseCookies("azadocs_session=abc; other=1").azadocs_session, "abc");
+      parseCookies("azadocs_session=abc; other=1").get("azadocs_session"), "abc");
     check("...and a name nobody sent is absent",
-      parseCookies("other=1").azadocs_session, undefined);
-    check("a name every object has is absent too, rather than inherited",
-      [parseCookies("other=1").toString, parseCookies("").constructor],
-      [undefined, undefined]);
-    check("...while a request that actually sends that name gets its value, not a function",
-      parseCookies("toString=hello").toString, "hello");
+      parseCookies("other=1").get("azadocs_session"), undefined);
+    check("a name every object has is a key like any other, not something inherited",
+      [parseCookies("other=1").get("toString"),
+        parseCookies("toString=hello").get("toString")],
+      [undefined, "hello"]);
+    check("...and the jar is a Map, so there are no property names to collide with",
+      parseCookies("a=b") instanceof Map, true);
+    check("a value that is not valid percent-encoding arrives as it was sent",
+      parseCookies("azadocs_session=%E0%A4%A").get("azadocs_session"), "%E0%A4%A");
   }
 
   console.log("=== password hashing ===");
