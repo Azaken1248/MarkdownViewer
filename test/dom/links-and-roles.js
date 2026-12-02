@@ -8,7 +8,7 @@
 // only because that file had grown past a thousand lines.
 module.exports = async (ctx) => {
   const {
-    check, waitUntil, get, server, window, doc, ROOT, fs, path, clientSource, styleSource,
+    check, waitUntil, waitForIt, get, server, window, doc, ROOT, fs, path, clientSource, styleSource,
     coreSource
   } = ctx;
 
@@ -508,7 +508,7 @@ module.exports = async (ctx) => {
     };
 
     await run('window.__t.goToPlace("docs")');
-    await waitUntil(() => where() === "docs", 6000);
+    await waitForIt("the files are open to start from", () => where() === "docs");
 
     const plain = press("placeLinksBtn");
     await waitUntil(() => where() === "links", 6000);
@@ -562,7 +562,7 @@ module.exports = async (ctx) => {
     const where = () => state().viewMode;
     const file = state().docs[0].file;
     await run(`window.__t.openDocument(${JSON.stringify(file)}, true, { forceReload: true })`);
-    await waitUntil(() => state().activeFile === file, 6000);
+    await waitForIt("the document opened", () => state().activeFile === file);
 
     /* Waiting for the block rather than for the flag.
      *
@@ -589,34 +589,34 @@ module.exports = async (ctx) => {
 
     await editing();
     const refused = run('window.__t.goToPlace("links")');
-    await waitUntil(() => state().confirmOpen, 6000);
+    await waitForIt("the move asked about the edits", () => state().confirmOpen);
     run("window.__t.resolveConfirmDialog(false)");
     check("keeping the edits refuses the move", await refused, false);
     check("...and stays where it was, still editing",
       [where(), run("window.__t.pageEditActive()")], ["docs", true]);
 
     const allowed = run('window.__t.goToPlace("links")');
-    await waitUntil(() => state().confirmOpen, 6000);
+    await waitForIt("it asked again", () => state().confirmOpen);
     run("window.__t.resolveConfirmDialog(true)");
     check("discarding them makes the move", await allowed, true);
-    await waitUntil(() => where() === "links", 6000);
+    await waitForIt("the move happened", () => where() === "links");
     check("...and it happened", where(), "links");
 
     await run('window.__t.goToPlace("docs")');
-    await waitUntil(() => where() === "docs", 6000);
+    await waitForIt("the files are back", () => where() === "docs");
     await run(`window.__t.openDocument(${JSON.stringify(file)}, true, { forceReload: true })`);
-    await waitUntil(() => state().activeFile === file, 6000);
+    await waitForIt("the document opened again", () => state().activeFile === file);
 
     // The detours ask the same question, and the answer is the same.
     await editing();
     const detour = run('window.__t.switchViewMode("recycle")');
-    await waitUntil(() => state().confirmOpen, 6000);
+    await waitForIt("the detour asked too", () => state().confirmOpen);
     run("window.__t.resolveConfirmDialog(false)");
     await detour;
     check("the recycle bin asks it too, and takes no for an answer",
       [where(), run("window.__t.pageEditActive()")], ["docs", true]);
     await run("window.__t.cancelPageEdit({ confirm: false })");
-    await waitUntil(() => run("window.__t.pageEditActive()") === false, 6000);
+    await waitForIt("the editor closed", () => run("window.__t.pageEditActive()") === false);
   }
 
   console.log("=== a move that cannot be made puts everything back ===");

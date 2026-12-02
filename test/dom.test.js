@@ -37,6 +37,28 @@ async function waitUntil(condition, timeout = 15000) {
   return false;
 }
 
+/* ...and the same wait for something that has to happen.
+ *
+ * waitUntil is deliberately neutral, because a few waits exist to give the
+ * page a moment to do what it must *not* do and then read the silence. Most
+ * of them wait for a thing the next line reaches for, and there an expiry was
+ * silent: the module carried on without it and failed on whatever it touched
+ * next. CI found one that way — a wait for a document to open gave up at six
+ * seconds and was reported, fifteen seconds and one function later, as
+ * `TypeError: Cannot set properties of null`.
+ *
+ * So this one fails, named after what it was waiting for, and stops the module
+ * rather than running the rest of it against a state nothing ever reached.
+ */
+async function waitForIt(what, condition, timeout = 15000) {
+  if (await waitUntil(condition, timeout)) {
+    return true;
+  }
+
+  check(`(${what})`, `never happened in ${timeout}ms`, "it happened");
+  throw new Error(`${what} never happened in ${timeout}ms`);
+}
+
 let ORIGIN = "";
 
 let sendCookies = () => "";
@@ -547,7 +569,7 @@ async function run(server) {
    * would be running against whatever the last check happened to leave.
    */
   const ctx = {
-    check, waitUntil, get, server, window, doc, ROOT, fs, path,
+    check, waitUntil, waitForIt, get, server, window, doc, ROOT, fs, path,
     cookieHeader, absorbCookies, objectUrls, execCommands, execCommandCalls, clipboardWrites,
     blobBytes, renderOneBlock, escape, clientSource, styleSource, coreSource,
     /* Everything the page logged as an error, which the last check in this
